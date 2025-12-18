@@ -32,7 +32,7 @@ namespace myactuator_rmd {
       public:
         ActuatorInterface(Driver& driver, std::uint32_t const actuator_id);
 
-        void motionModeControl(float const p_des, float const v_des, std::uint16_t const kp, std::uint16_t const kd, float const t_ff);
+        std::array<std::uint8_t,8> motionModeControl(float const p_des, float const v_des, std::uint16_t const kp, std::uint16_t const kd, float const t_ff);
 
       protected:
         Driver& driver_;

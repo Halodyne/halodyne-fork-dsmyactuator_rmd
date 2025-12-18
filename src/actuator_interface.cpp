@@ -27,11 +27,10 @@ namespace myactuator_rmd {
     }
     
     // Please double check the data types, I did not check in detail if the following types make sense
-    void ActuatorInterface::motionModeControl(float const p_des, float const v_des, std::uint16_t const kp, std::uint16_t const kd, float const t_ff) {
+    std::array<std::uint8_t,8> ActuatorInterface::motionModeControl(float const p_des, float const v_des, std::uint16_t const kp, std::uint16_t const kd, float const t_ff) {
       MotionModeControlRequest const request {p_des, v_des, kp, kd, t_ff};
       // [[maybe_unused]] MotionModeControlResponse const response {driver_.sendRecv(request, actuator_id_)};
-      driver_.sendRecv(request, actuator_id_);
-      return;
+      return driver_.sendRecv(request, actuator_id_);
     }
   }
 
