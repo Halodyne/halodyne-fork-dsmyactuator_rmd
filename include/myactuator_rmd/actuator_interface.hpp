@@ -23,16 +23,16 @@
 #include "myactuator_rmd/actuator_state/motor_status_2.hpp"
 #include "myactuator_rmd/actuator_state/motor_status_3.hpp"
 #include "myactuator_rmd/driver/driver.hpp"
+#include "myactuator_rmd/protocol/responses.hpp"
 
 
 namespace myactuator_rmd {
-
   namespace motion_mode {
     class ActuatorInterface {
       public:
         ActuatorInterface(Driver& driver, std::uint32_t const actuator_id);
 
-        std::array<std::uint8_t,8> motionModeControl(float const p_des, float const v_des, std::uint16_t const kp, std::uint16_t const kd, float const t_ff);
+        MotionModeControlResponse motionModeControl(float const p_des, float const v_des, std::uint16_t const kp, std::uint16_t const kd, float const t_ff);
 
       protected:
         Driver& driver_;

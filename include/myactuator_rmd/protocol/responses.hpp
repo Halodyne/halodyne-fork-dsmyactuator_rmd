@@ -10,6 +10,7 @@
 #define MYACTUATOR_RMD__PROTOCOL__RESPONSES
 #pragma once
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 
@@ -24,6 +25,49 @@
 
 
 namespace myactuator_rmd {
+  namespace motion_mode {
+    class MotionModeControlResponse: public
+    Message{
+      public:
+      explicit MotionModeControlResponse(std::array<std::uint8_t,8> const& data) : Message{data} {}
+      MotionModeControlResponse() = delete;
+      MotionModeControlResponse(MotionModeControlResponse const&) = default;
+      MotionModeControlResponse& operator = (MotionModeControlResponse const&) = default;
+      MotionModeControlResponse(MotionModeControlResponse&&) = default;
+      MotionModeControlResponse& operator = (MotionModeControlResponse&&) = default;
+      using Message::Message;
+
+      /**\fn getPosition
+       * \brief
+       *    Get position from motion-mode response
+       * 
+       * \return
+       *    Position in radians in range [-12.5, 12.5]
+      */
+      [[nodiscard]]
+      float getPosition() const noexcept;
+
+      /**\fn getVelocity
+       * \brief
+       *    Get velocity from motion-mode response
+       * 
+       * \return
+       *    Velocity in rad/s in range [-45.0, 45.0]
+      */
+      [[nodiscard]]
+      float getVelocity() const noexcept;
+
+      /**\fn getTorque
+       * \brief
+       *    Get torque from motion-mode response
+       * 
+       * \return
+       *    Torque in Nm in range [-24.0, 24.0]
+      */
+      [[nodiscard]]
+      float getTorque() const noexcept;
+    };
+  }
 
   /**\class GetCanIdResponse
    * \brief

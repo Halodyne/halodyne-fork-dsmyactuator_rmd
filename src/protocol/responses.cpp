@@ -13,6 +13,35 @@
 
 namespace myactuator_rmd {
 
+  namespace motion_mode {
+    float MotionModeControlResponse::getPosition() const noexcept {
+      // Payload layout (8 bytes):
+      // [0] motor_id
+      // [1] p[15:8]
+      // [2] p[7:0]
+      // [3] v[11:4]
+      // [4] v[3:0] << 4 | t[11:8]
+      // [5] t[7:0]
+      // [6] reserved
+      // [7] reserved
+      std::uint16_t const p_int = (static_cast<std::uint16_t>(data_[1]) << 8) | static_cast<std::uint16_t>(data_[2]);
+      // Map unsigned 16-bit [0..65535] to [-12.5, +12.5]
+      return (static_cast<float>(p_int) / 65535.0f) * (25.0f) - 12.5f;
+    }
+
+    float MotionModeControlResponse::getVelocity() const noexcept {
+      std::uint16_t const v_int = static_cast<std::uint16_t>(((static_cast<std::uint16_t>(data_[3]) << 4) | (static_cast<std::uint16_t>(data_[4]) >> 4)) & 0x0FFFu);
+      // Map unsigned 12-bit [0..4095] to [-45.0, +45.0]
+      return (static_cast<float>(v_int) / 4095.0f) * (90.0f) - 45.0f;
+    }
+
+    float MotionModeControlResponse::getTorque() const noexcept {
+      std::uint16_t const t_int = static_cast<std::uint16_t>((((data_[4] & 0x0Fu) << 8) | static_cast<std::uint16_t>(data_[5])) & 0x0FFFu);
+      // Map unsigned 12-bit [0..4095] to [-24.0, +24.0]
+      return (static_cast<float>(t_int) / 4095.0f) * (48.0f) - 24.0f;
+    }
+  }
+
   std::uint16_t GetCanIdResponse::getCanId() const noexcept {
     return getAs<std::uint16_t>(6);
   }
