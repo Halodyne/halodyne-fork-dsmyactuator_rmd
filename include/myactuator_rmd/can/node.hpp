@@ -109,6 +109,27 @@ namespace myactuator_rmd {
         [[nodiscard]]
         Frame read() const;
 
+        /**\fn readFiltered
+         * \brief
+         *    Read a CAN frame, discarding any frames whose CAN ID does not
+         *    match the expected ID. Retries up to max_retries times.
+         *    This is needed on shared vcan buses where stale frames from
+         *    other motors can leak through socket filters.
+         *
+         * \param[in] expected_id
+         *    The CAN ID to accept
+         * \param[in] max_retries
+         *    Maximum number of non-matching frames to discard before giving up
+         * \return
+         *    The matching CAN frame
+        */
+        [[nodiscard]]
+        Frame readFiltered(std::uint32_t expected_id, int max_retries = 10) const;
+
+        /// Drain all pending frames from the socket buffer (non-blocking).
+        /// Call after setting filters to discard stale frames.
+        void flushReceiveBuffer();
+
         /**\fn write
          * \brief
          *   Write the given CAN frame

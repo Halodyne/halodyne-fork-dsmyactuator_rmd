@@ -12,6 +12,7 @@
 
 #include <array>
 #include <cstdint>
+#include <iomanip>
 #include <ios>
 #include <sstream>
 
@@ -52,8 +53,16 @@ namespace myactuator_rmd {
   : Message{data} {
     if (data[0] != C) {
       std::stringstream ss {};
-      ss << std::showbase << std::hex << static_cast<std::uint16_t>(data[0]);
-      throw ProtocolException("Unexpected response '" + ss.str() + "'");
+      ss << "Unexpected response: got " << std::showbase << std::hex
+         << static_cast<std::uint16_t>(data[0])
+         << " but expected " << static_cast<std::uint16_t>(static_cast<std::uint8_t>(C))
+         << " | raw frame: [";
+      for (int i = 0; i < 8; ++i) {
+        if (i > 0) ss << " ";
+        ss << std::hex << std::setfill('0') << std::setw(2) << static_cast<unsigned>(data[i]);
+      }
+      ss << "]";
+      throw ProtocolException(ss.str());
     }
     return;
   }

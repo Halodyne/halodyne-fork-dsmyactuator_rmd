@@ -14,6 +14,7 @@
 #include <system_error>
 #include <vector>
 
+#include <fcntl.h>
 #include <linux/can.h>
 #include <linux/can/error.h>
 #include <linux/can/raw.h>
@@ -140,6 +141,41 @@ namespace myactuator_rmd {
       return f;
     }
 
+    Frame Node::readFiltered(std::uint32_t expected_id, int max_retries) const {
+      for (int i = 0; i <= max_retries; ++i) {
+        Frame const frame {read()};
+        if (frame.getId() == expected_id) {
+          return frame;
+        }
+        // Discard non-matching CAN ID and retry
+        auto const& d = frame.getData();
+        std::cerr << "[readFiltered] DISCARDING frame: CAN ID 0x"
+                  << std::hex << frame.getId()
+                  << " cmd=0x" << std::setfill('0') << std::setw(2)
+                  << static_cast<unsigned>(d[0])
+                  << " (expected ID 0x" << expected_id
+                  << ")" << std::dec << std::endl;
+      }
+      throw Exception("Interface '" + ifname_ + "' - No matching CAN response (expected ID 0x"
+                       + std::to_string(expected_id) + ") after " + std::to_string(max_retries) + " retries");
+    }
+
+    void Node::flushReceiveBuffer() {
+      // Temporarily set socket to non-blocking, drain all frames, restore blocking
+      int flags = ::fcntl(socket_, F_GETFL, 0);
+      ::fcntl(socket_, F_SETFL, flags | O_NONBLOCK);
+      struct ::can_frame frame {};
+      int flushed = 0;
+      while (::read(socket_, &frame, sizeof(frame)) > 0) {
+        ++flushed;
+      }
+      ::fcntl(socket_, F_SETFL, flags);  // Restore original flags
+      if (flushed > 0) {
+        std::cerr << "[flushReceiveBuffer] Drained " << flushed
+                  << " stale frames from " << ifname_ << std::endl;
+      }
+    }
+
     void Node::write(Frame const& frame) {
       return write(frame.getId(), frame.getData());
     }
@@ -168,6 +204,14 @@ namespace myactuator_rmd {
       std::strcpy(ifr.ifr_name, ifname.c_str());
       if (::ioctl(socket_, SIOCGIFINDEX, &ifr) < 0) {
         throw SocketException(errno, std::generic_category(), "Interface '" + ifname_ + "' - Error manipulating device parameters");
+      }
+
+      // Block all frames until addId() sets the correct receive filter.
+      // Without this, on vcan interfaces frames from other motors accumulate
+      // in the socket buffer before the filter is configured, causing
+      // protocol errors from stale frames.
+      if (::setsockopt(socket_, SOL_CAN_RAW, CAN_RAW_FILTER, nullptr, 0) < 0) {
+        throw SocketException(errno, std::generic_category(), "Interface '" + ifname_ + "' - Error setting initial empty filter");
       }
 
       struct ::sockaddr_can addr {};

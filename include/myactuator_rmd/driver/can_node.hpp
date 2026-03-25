@@ -126,6 +126,7 @@ namespace myactuator_rmd {
       can_receive_ids.emplace_back(getCanReceiveId(id));
     }
     setRecvFilter(can_receive_ids);
+    flushReceiveBuffer();
     return;
   }
 
@@ -139,8 +140,10 @@ namespace myactuator_rmd {
   template <std::uint32_t SEND_ID_OFFSET, std::uint32_t RECEIVE_ID_OFFSET>
   std::array<std::uint8_t,8> CanNode<SEND_ID_OFFSET,RECEIVE_ID_OFFSET>::sendRecv(Message const& request, std::uint32_t const actuator_id) {
     auto const can_send_id {getCanSendId(actuator_id)};
-    write(can_send_id, request.getData());
-    can::Frame const frame {can::Node::read()};
+    auto const can_recv_id {getCanReceiveId(actuator_id)};
+    auto const& req_data = request.getData();
+    write(can_send_id, req_data);
+    can::Frame const frame {can::Node::readFiltered(can_recv_id)};
     return frame.getData();
   }
 
