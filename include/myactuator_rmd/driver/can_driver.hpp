@@ -34,6 +34,7 @@ namespace myactuator_rmd {
         // Promote protected base methods to public API
         using CanNode<0x400,0x500>::sendRecv;
         using CanNode<0x400,0x500>::send;
+        using CanNode<0x400,0x500>::recv;
 
         friend ActuatorInterface;
     };
@@ -62,6 +63,7 @@ namespace myactuator_rmd {
       // Promote protected base methods to public API
       using CanNode<CanAddressOffset::request,CanAddressOffset::response>::sendRecv;
       using CanNode<CanAddressOffset::request,CanAddressOffset::response>::send;
+      using CanNode<CanAddressOffset::request,CanAddressOffset::response>::recv;
 
       CanDriver() = delete;
       CanDriver(CanDriver const&) = delete;
