@@ -70,7 +70,7 @@ namespace myactuator_rmd {
        * \brief
        *    Writes a given CAN frame based on the request to the actuator with the corresponding id
        *    and waits for a corresponding reply
-       * 
+       *
        * \param[in] request
        *    Request that should be sent to the corresponding actuator
        * \param[in] actuator_id
@@ -80,6 +80,18 @@ namespace myactuator_rmd {
       */
       [[nodiscard]]
       inline std::array<std::uint8_t,8> sendRecv(Message const& request, std::uint32_t const actuator_id) override;
+
+      /**\fn recv
+       * \brief
+       *    Waits for a response from the actuator with the corresponding id
+       *
+       * \param[in] actuator_id
+       *    The ID of the actuator that the response should be received from
+       * \return
+       *    The response bytes
+      */
+      [[nodiscard]]
+      inline std::array<std::uint8_t,8> recv(std::uint32_t const actuator_id) override;
 
     protected:
       /**\fn getCanSendId
@@ -143,6 +155,13 @@ namespace myactuator_rmd {
     auto const can_recv_id {getCanReceiveId(actuator_id)};
     auto const& req_data = request.getData();
     write(can_send_id, req_data);
+    can::Frame const frame {can::Node::readFiltered(can_recv_id)};
+    return frame.getData();
+  }
+
+  template <std::uint32_t SEND_ID_OFFSET, std::uint32_t RECEIVE_ID_OFFSET>
+  std::array<std::uint8_t,8> CanNode<SEND_ID_OFFSET,RECEIVE_ID_OFFSET>::recv(std::uint32_t const actuator_id) {
+    auto const can_recv_id {getCanReceiveId(actuator_id)};
     can::Frame const frame {can::Node::readFiltered(can_recv_id)};
     return frame.getData();
   }

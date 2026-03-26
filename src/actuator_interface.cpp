@@ -32,6 +32,16 @@ namespace myactuator_rmd {
       MotionModeControlResponse const response {driver_.sendRecv(request, actuator_id_)};
       return response;
     }
+
+    void ActuatorInterface::sendMotionModeControl(float const p_des, float const v_des, std::uint16_t const kp, std::uint16_t const kd, float const t_ff) {
+      MotionModeControlRequest const request {p_des, v_des, kp, kd, t_ff};
+      driver_.send(request, actuator_id_);
+    }
+
+    MotionModeControlResponse ActuatorInterface::recvMotionModeControl() {
+      MotionModeControlResponse const response {driver_.recv(actuator_id_)};
+      return response;
+    }
   }
 
   ActuatorInterface::ActuatorInterface(Driver& driver, std::uint32_t const actuator_id)
@@ -97,6 +107,16 @@ namespace myactuator_rmd {
   float ActuatorInterface::getMultiTurnAngle() {
     GetMultiTurnAngleRequest const request {};
     GetMultiTurnAngleResponse const response {driver_.sendRecv(request, actuator_id_)};
+    return response.getAngle();
+  }
+
+  void ActuatorInterface::sendGetMultiTurnAngle() {
+    GetMultiTurnAngleRequest const request {};
+    driver_.send(request, actuator_id_);
+  }
+
+  float ActuatorInterface::recvGetMultiTurnAngle() {
+    GetMultiTurnAngleResponse const response {driver_.recv(actuator_id_)};
     return response.getAngle();
   }
 

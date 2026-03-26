@@ -50,7 +50,7 @@ namespace myactuator_rmd {
       /**\fn sendRecv
        * \brief
        *    Writes the given data to the actuator with the corresponding id and waits for a corresponding reply
-       * 
+       *
        * \param[in] request
        *    Request that should be sent to the corresponding actuator
        * \param[in] actuator_id
@@ -60,6 +60,18 @@ namespace myactuator_rmd {
       */
       [[nodiscard]]
       virtual std::array<std::uint8_t,8> sendRecv(Message const& request, std::uint32_t const actuator_id) = 0;
+
+      /**\fn recv
+       * \brief
+       *    Waits for a response from the actuator with the corresponding id
+       *
+       * \param[in] actuator_id
+       *    The ID of the actuator that the response should be received from
+       * \return
+       *    The response bytes
+      */
+      [[nodiscard]]
+      virtual std::array<std::uint8_t,8> recv(std::uint32_t const actuator_id) = 0;
 
     protected:
       Driver() = default;

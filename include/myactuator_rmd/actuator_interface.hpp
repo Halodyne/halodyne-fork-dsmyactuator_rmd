@@ -34,6 +34,20 @@ namespace myactuator_rmd {
 
         MotionModeControlResponse motionModeControl(float const p_des, float const v_des, std::uint16_t const kp, std::uint16_t const kd, float const t_ff);
 
+        /**\fn sendMotionModeControl
+         * \brief
+         *    Send a motion mode control command without waiting for the response.
+         *    Call recvMotionModeControl() afterwards to get the response.
+        */
+        void sendMotionModeControl(float const p_des, float const v_des, std::uint16_t const kp, std::uint16_t const kd, float const t_ff);
+
+        /**\fn recvMotionModeControl
+         * \brief
+         *    Wait for and return the response to a previously sent motion mode control command.
+        */
+        [[nodiscard]]
+        MotionModeControlResponse recvMotionModeControl();
+
       protected:
         Driver& driver_;
         std::uint32_t actuator_id_;
@@ -155,12 +169,29 @@ namespace myactuator_rmd {
       /**\fn getMultiTurnAngle
        * \brief
        *    Read the multi-turn angle
-       * 
+       *
        * \return
        *    The current multi-turn angle with a resolution of 0.01 deg
       */
       [[nodiscard]]
       float getMultiTurnAngle();
+
+      /**\fn sendGetMultiTurnAngle
+       * \brief
+       *    Send a multi-turn angle request without waiting for the response.
+       *    Call recvGetMultiTurnAngle() afterwards to get the response.
+      */
+      void sendGetMultiTurnAngle();
+
+      /**\fn recvGetMultiTurnAngle
+       * \brief
+       *    Wait for and return the response to a previously sent multi-turn angle request.
+       *
+       * \return
+       *    The current multi-turn angle with a resolution of 0.01 deg
+      */
+      [[nodiscard]]
+      float recvGetMultiTurnAngle();
 
       /**\fn getMultiTurnEncoderPosition
        * \brief
