@@ -1,6 +1,7 @@
 #include "myactuator_rmd/protocol/requests.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -20,11 +21,11 @@ namespace myactuator_rmd {
     : Message{} {
       // Convert from float radians to uint16_t for data field.
       // Position -12.5 rad to 12.5 rad, int 0 to 65535.
-      auto const p_int {static_cast<std::uint16_t>((p_des + 12.5f) * 2621.4f)};
+      auto const p_int {static_cast<std::uint16_t>(std::lround((p_des + 12.5f) * 2621.4f))};
       // Velocity -45 rad/s to 45 rad/s, int 0 to 4095 (12-bit).
-      auto const v_int {static_cast<std::uint16_t>((v_des + 45.0f) * 45.5f)};
+      auto const v_int {static_cast<std::uint16_t>(std::lround((v_des + 45.0f) * 45.5f))};
       // Ff-torque -24 Nm to 24 Nm, int 0 to 4095 (12-bit).
-      auto const t_int {static_cast<std::uint16_t>((t_ff + 24.0f) * 85.3125f)};
+      auto const t_int {static_cast<std::uint16_t>(std::lround((t_ff + 24.0f) * 85.3125f))};
 
       // Create bitsets for each parameter. 
       std::bitset<16> const p_bit {p_int};
