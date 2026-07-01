@@ -73,6 +73,14 @@ namespace myactuator_rmd {
       [[nodiscard]]
       virtual std::array<std::uint8_t,8> recv(std::uint32_t const actuator_id) = 0;
 
+      /**\fn flushReceiveBuffer
+       * \brief
+       *    Drain any frames lingering in the underlying receive buffer so the next
+       *    exchange starts from a clean state (used on error recovery to avoid
+       *    pairing a late/stale reply with a fresh command on the next cycle)
+      */
+      virtual void flushReceiveBuffer() = 0;
+
     protected:
       Driver() = default;
       Driver(Driver const&) = default;

@@ -54,6 +54,17 @@ namespace myactuator_rmd {
     };
   }
 
+  /**\struct TorqueAngleFeedback
+   * \brief
+   *    Combined result of the pipelined host-torque exchange: the closed-loop
+   *    torque feedback (from the 0xA1 reply) together with the fine multi-turn
+   *    angle (from the 0x92 reply). Returned by recvTorqueAndAngle().
+  */
+  struct TorqueAngleFeedback {
+    Feedback feedback {};   // MotorStatus2 feedback from the 0xA1 torque reply
+    float angle {0.0F};     // fine multi-turn angle in degree from the 0x92 reply
+  };
+
   /**\class ActuatorInterface
    * \brief
    *    Actuator for commanding the MyActuator RMD actuator series
@@ -320,6 +331,52 @@ namespace myactuator_rmd {
        *    Feedback control message containing actuator position, velocity, torque and temperature
       */
       Feedback sendTorqueSetpoint(float const torque, float const torque_constant);
+
+      /**\fn sendTorqueSetpointAsync
+       * \brief
+       *    Send a torque set-point (0xA1 torque-closed-loop) to the actuator by
+       *    setting the current, WITHOUT waiting for the response. Pair this with
+       *    sendGetMultiTurnAngle() and a single recvTorqueAndAngle() to run the
+       *    host-torque loop pipelined (send-send / recv-recv), mirroring the
+       *    motion-mode branch.
+       *
+       * \param[in] torque
+       *    The desired torque in [Nm]
+       * \param[in] torque_constant
+       *    The motor's torque constant [Nm/A]
+       * \param[in] max_current
+       *    Per-actuator current clamp [A], applied to the converted current
+       *    (torque/torque_constant) before the 0xA1 frame is built. This is the
+       *    primary, kt-independent hard safety guard (ADR 0008). <= 0 disables it.
+      */
+      void sendTorqueSetpointAsync(float const torque, float const torque_constant,
+                                   float const max_current);
+
+      /**\fn recvTorqueAndAngle
+       * \brief
+       *    Collect the two replies produced by a pipelined host-torque exchange
+       *    (a prior sendTorqueSetpointAsync() followed by sendGetMultiTurnAngle()).
+       *    Both replies arrive on the same response CAN id (0x240+id), so the two
+       *    frames are read and dispatched by the echoed command byte, making the
+       *    call independent of the order in which the actuator answers.
+       *
+       * \return
+       *    The torque feedback (0xA1) and the fine multi-turn angle in degree (0x92)
+       * \throws
+       *    ProtocolException if a reply carries an unexpected command byte, or if
+       *    either the torque or the angle reply is missing (e.g. a dropped frame)
+      */
+      [[nodiscard]]
+      TorqueAngleFeedback recvTorqueAndAngle();
+
+      /**\fn flushReceiveBuffer
+       * \brief
+       *    Drain any frames lingering in the driver's receive buffer (thin
+       *    passthrough to the driver). Used on error recovery so a late/stale
+       *    reply left in the buffer after a recv timeout is not paired with a
+       *    fresh command on the next pipelined host-torque cycle.
+      */
+      void flushReceiveBuffer();
 
       /**\fn sendVelocitySetpoint
        * \brief
