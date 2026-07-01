@@ -1,7 +1,13 @@
 #include "myactuator_rmd/actuator_interface.hpp"
 
+#include <algorithm>
+#include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <iomanip>
+#include <ios>
+#include <sstream>
 #include <string>
 
 #include "myactuator_rmd/actuator_state/can_baud_rate.hpp"
@@ -195,6 +201,70 @@ namespace myactuator_rmd {
   Feedback ActuatorInterface::sendTorqueSetpoint(float const torque, float const torque_constant) {
     auto const current {torque/torque_constant};
     return sendCurrentSetpoint(current);
+  }
+
+  void ActuatorInterface::sendTorqueSetpointAsync(float const torque, float const torque_constant,
+                                                  float const max_current) {
+    // Nm -> A via the motor torque constant, then apply the per-actuator current
+    // clamp: the primary, kt-independent hard safety guard (ADR 0008). Clamping
+    // here, after the conversion and before the 0xA1 frame is built, single-sources
+    // the current limit in the hardware layer.
+    auto current {torque/torque_constant};
+    // Defense-in-depth (ADR 0008 mitigation): std::clamp propagates NaN unchanged,
+    // so a non-finite torque/kt (e.g. a NaN setpoint that slipped the upstream
+    // guards, or a NaN torque_constant) would otherwise be packed into the 0xA1
+    // frame verbatim. Coerce any non-finite current to 0 A before the clamp so the
+    // wire only ever carries a bounded, finite current.
+    if (!std::isfinite(current)) {
+      current = 0.0f;
+    }
+    if (max_current > 0.0f) {
+      current = std::clamp(current, -max_current, max_current);
+    }
+    SetTorqueRequest const request {current};
+    driver_.send(request, actuator_id_);
+    return;
+  }
+
+  TorqueAngleFeedback ActuatorInterface::recvTorqueAndAngle() {
+    TorqueAngleFeedback result {};
+    bool got_torque {false};
+    bool got_angle {false};
+    // Both replies (0xA1 torque-closed-loop and 0x92 multi-turn angle) arrive on
+    // the same response id (0x240+id). Read exactly two frames and dispatch each
+    // by its echoed command byte so the actuator may answer in either order.
+    for (int i = 0; i < 2; ++i) {
+      std::array<std::uint8_t,8> const raw {driver_.recv(actuator_id_)};
+      switch (raw[0]) {
+        case static_cast<std::uint8_t>(CommandType::TORQUE_CLOSED_LOOP_CONTROL): {
+          SetTorqueResponse const response {raw};
+          result.feedback = response.getStatus();
+          got_torque = true;
+          break;
+        }
+        case static_cast<std::uint8_t>(CommandType::READ_MULTI_TURN_ANGLE): {
+          GetMultiTurnAngleResponse const response {raw};
+          result.angle = response.getAngle();
+          got_angle = true;
+          break;
+        }
+        default: {
+          std::stringstream ss {};
+          ss << "Unexpected command byte 0x" << std::hex << std::setfill('0') << std::setw(2)
+             << static_cast<unsigned>(raw[0]) << " in pipelined host-torque reply";
+          throw ProtocolException(ss.str());
+        }
+      }
+    }
+    if (!got_torque || !got_angle) {
+      throw ProtocolException("Pipelined host-torque exchange did not yield both a torque (0xA1) and an angle (0x92) reply");
+    }
+    return result;
+  }
+
+  void ActuatorInterface::flushReceiveBuffer() {
+    driver_.flushReceiveBuffer();
+    return;
   }
 
   Feedback ActuatorInterface::sendVelocitySetpoint(float const speed) {

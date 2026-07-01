@@ -93,6 +93,13 @@ namespace myactuator_rmd {
       [[nodiscard]]
       inline std::array<std::uint8_t,8> recv(std::uint32_t const actuator_id) override;
 
+      /**\fn flushReceiveBuffer
+       * \brief
+       *    Drain any frames lingering in the socket receive buffer (thin passthrough
+       *    to can::Node::flushReceiveBuffer())
+      */
+      void flushReceiveBuffer() override;
+
     protected:
       /**\fn getCanSendId
        * \brief
@@ -139,6 +146,12 @@ namespace myactuator_rmd {
     }
     setRecvFilter(can_receive_ids);
     flushReceiveBuffer();
+    return;
+  }
+
+  template <std::uint32_t SEND_ID_OFFSET, std::uint32_t RECEIVE_ID_OFFSET>
+  void CanNode<SEND_ID_OFFSET,RECEIVE_ID_OFFSET>::flushReceiveBuffer() {
+    can::Node::flushReceiveBuffer();
     return;
   }
 
