@@ -11,6 +11,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <thread>
 
@@ -59,9 +60,11 @@ namespace myactuator_rmd {
         void TearDown() override;
 
       protected:
-        myactuator_rmd::CanDriver driver_;
-        myactuator_rmd::ActuatorInterface actuator_;
-        ActuatorMock actuator_mock_;
+        std::string ifname_;
+        std::uint32_t actuator_id_;
+        std::unique_ptr<myactuator_rmd::CanDriver> driver_;
+        std::unique_ptr<myactuator_rmd::ActuatorInterface> actuator_;
+        std::unique_ptr<ActuatorMock> actuator_mock_;
         std::thread mock_thread_;
     };
 

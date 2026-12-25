@@ -2,8 +2,19 @@ cmake_minimum_required(VERSION 3.20)
 project(myactuator_rmd VERSION 0.0.1)
 
 option(PYTHON_BINDINGS "Building Python bindings" OFF)
-option(BUILD_TESTING "Build unit and integration tests" OFF)
 option(SETUP_TEST_IFNAME "Set-up the test VCAN interface automatically" OFF)
+
+if(NOT UNIX)
+  message(FATAL_ERROR "Currently this driver only supports Linux!")
+endif()
+
+find_package(ament_cmake QUIET)
+if(ament_cmake_FOUND)
+  message(STATUS "Ament CMake detected.")
+  include(CTest)
+else()
+  option(BUILD_TESTING "Build unit and integration tests" OFF)
+endif()
 
 if(CMAKE_COMPILER_IS_GNUCXX AND BUILD_TESTING)
   option(ENABLE_COVERAGE "Enable coverage reporting for GCC/Clang" OFF)
@@ -13,15 +24,6 @@ if(CMAKE_COMPILER_IS_GNUCXX AND BUILD_TESTING)
     add_compile_options(--coverage -O0)
     link_libraries(--coverage)
   endif()
-endif()
-
-if(NOT UNIX)
-  message(FATAL_ERROR "Currently this driver only supports Linux!")
-endif()
-
-find_package(ament_cmake QUIET)
-if(ament_cmake_FOUND)
-  message(STATUS "Ament CMake detected.")
 endif()
 
 add_library(myactuator_rmd SHARED

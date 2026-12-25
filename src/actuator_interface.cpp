@@ -25,6 +25,13 @@
 
 namespace myactuator_rmd {
 
+  namespace {
+    // 0xA1 (TORQUE_CLOSED_LOOP_CONTROL) encodes target iq as signed int16_t at
+    // 0.01 A/LSB -> [-32768, 32767] LSB = [-327.68, 327.67] A.
+    constexpr float MIN_TORQUE_CURRENT_A {-327.68F};
+    constexpr float MAX_TORQUE_CURRENT_A {327.67F};
+  }
+
   namespace motion_mode {
     ActuatorInterface::ActuatorInterface(Driver& driver, std::uint32_t const actuator_id)
     : driver_{driver}, actuator_id_{actuator_id} {
@@ -187,7 +194,10 @@ namespace myactuator_rmd {
   }
 
   Feedback ActuatorInterface::sendCurrentSetpoint(float const current) {
-    SetTorqueRequest const request {current};
+    float const safe_current {std::isfinite(current)
+      ? std::clamp(current, MIN_TORQUE_CURRENT_A, MAX_TORQUE_CURRENT_A)
+      : 0.0F};
+    SetTorqueRequest const request {safe_current};
     SetTorqueResponse const response {driver_.sendRecv(request, actuator_id_)};
     return response.getStatus();
   }
@@ -199,7 +209,14 @@ namespace myactuator_rmd {
   }
 
   Feedback ActuatorInterface::sendTorqueSetpoint(float const torque, float const torque_constant) {
-    auto const current {torque/torque_constant};
+    float current {0.0F};
+    if (std::isfinite(torque) && std::isfinite(torque_constant) && (torque_constant > 0.0F)) {
+      current = torque / torque_constant;
+      if (!std::isfinite(current)) {
+        current = 0.0F;
+      }
+    }
+    current = std::clamp(current, MIN_TORQUE_CURRENT_A, MAX_TORQUE_CURRENT_A);
     return sendCurrentSetpoint(current);
   }
 
@@ -209,18 +226,25 @@ namespace myactuator_rmd {
     // clamp: the primary, kt-independent hard safety guard (ADR 0008). Clamping
     // here, after the conversion and before the 0xA1 frame is built, single-sources
     // the current limit in the hardware layer.
-    auto current {torque/torque_constant};
-    // Defense-in-depth (ADR 0008 mitigation): std::clamp propagates NaN unchanged,
-    // so a non-finite torque/kt (e.g. a NaN setpoint that slipped the upstream
-    // guards, or a NaN torque_constant) would otherwise be packed into the 0xA1
-    // frame verbatim. Coerce any non-finite current to 0 A before the clamp so the
-    // wire only ever carries a bounded, finite current.
-    if (!std::isfinite(current)) {
-      current = 0.0f;
+    // Fail safe to 0 A if torque, torque_constant (must also be > 0), or
+    // max_current is non-finite (NaN > 0.0f is false and would bypass the clamp,
+    // and negative torque_constant would invert current into runaway).
+    float current {0.0F};
+    if (std::isfinite(torque) &&
+        std::isfinite(torque_constant) && (torque_constant > 0.0F) &&
+        std::isfinite(max_current)) {
+      current = torque / torque_constant;
+      if (!std::isfinite(current)) {
+        current = 0.0F;
+      }
+      if (max_current > 0.0F) {
+        current = std::clamp(current, -max_current, max_current);
+      }
     }
-    if (max_current > 0.0f) {
-      current = std::clamp(current, -max_current, max_current);
-    }
+    // Unconditionally clamp to the 0xA1 int16_t wire range [-327.68, 327.67] A so
+    // float-to-int16_t encoding (current / 0.01f) can never overflow or sign-wrap
+    // when max_current <= 0 or max_current > 327.67.
+    current = std::clamp(current, MIN_TORQUE_CURRENT_A, MAX_TORQUE_CURRENT_A);
     SetTorqueRequest const request {current};
     driver_.send(request, actuator_id_);
     return;

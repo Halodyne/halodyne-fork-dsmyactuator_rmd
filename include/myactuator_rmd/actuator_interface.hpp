@@ -320,13 +320,16 @@ namespace myactuator_rmd {
 
       /**\fn sendTorqueSetpoint
        * \brief
-       *    Send a torque set-point to the actuator by setting the current
+       *    Send a torque set-point to the actuator by setting the current.
+       *    Non-finite torque, non-finite or non-positive torque_constant fails
+       *    safe to 0 A, and the converted current is clamped to the 0xA1 int16_t
+       *    wire range [-327.68, 327.67] A.
        *
        * \param[in] torque
        *    The desired torque in [Nm]
        * \param[in] torque_constant
-       *    The motor's torque constant [Nm/A], depends on the model of the motor, refer to actuator_constants.hpp
-       *    for the torque constant of your actuator
+       *    The motor's torque constant [Nm/A] (> 0, finite), depends on the model of the motor, refer to
+       *    actuator_constants.hpp for the torque constant of your actuator
        * \return
        *    Feedback control message containing actuator position, velocity, torque and temperature
       */
@@ -341,13 +344,15 @@ namespace myactuator_rmd {
        *    motion-mode branch.
        *
        * \param[in] torque
-       *    The desired torque in [Nm]
+       *    The desired torque in [Nm] (non-finite fails safe to 0 A)
        * \param[in] torque_constant
-       *    The motor's torque constant [Nm/A]
+       *    The motor's torque constant [Nm/A] (non-finite or <= 0 fails safe to 0 A)
        * \param[in] max_current
        *    Per-actuator current clamp [A], applied to the converted current
        *    (torque/torque_constant) before the 0xA1 frame is built. This is the
-       *    primary, kt-independent hard safety guard (ADR 0008). <= 0 disables it.
+       *    primary, kt-independent hard safety guard (ADR 0008). Non-finite fails
+       *    safe to 0 A; finite <= 0 disables the user limit while retaining the
+       *    0xA1 int16_t wire-range clamp [-327.68, 327.67] A.
       */
       void sendTorqueSetpointAsync(float const torque, float const torque_constant,
                                    float const max_current);

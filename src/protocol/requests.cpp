@@ -1,5 +1,6 @@
 #include "myactuator_rmd/protocol/requests.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -148,7 +149,10 @@ namespace myactuator_rmd {
 
   SetTorqueRequest::SetTorqueRequest(float const current)
   : SingleMotorRequest{} {
-    auto const c {static_cast<std::int16_t>(current/0.01f)};
+    float sanitized_current {std::isfinite(current) ? current : 0.0F};
+    sanitized_current = std::clamp(sanitized_current, -327.68F, 327.67F);
+    auto const scaled {std::clamp(static_cast<long>(std::trunc(sanitized_current / 0.01F)), -32768L, 32767L)};
+    auto const c {static_cast<std::int16_t>(scaled)};
     setAt(c, 4);
     return;
   }
