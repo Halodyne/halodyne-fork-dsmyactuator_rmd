@@ -139,6 +139,11 @@ namespace myactuator_rmd {
     return response.getPosition();
   }
 
+  void ActuatorInterface::sendGetMultiTurnEncoderPosition() {
+    GetMultiTurnEncoderPositionRequest const request {};
+    driver_.send(request, actuator_id_);
+  }
+
   std::int32_t ActuatorInterface::getMultiTurnEncoderOriginalPosition() {
     GetMultiTurnEncoderOriginalPositionRequest const request {};
     GetMultiTurnEncoderOriginalPositionResponse const response {driver_.sendRecv(request, actuator_id_)};
@@ -251,12 +256,21 @@ namespace myactuator_rmd {
   }
 
   TorqueAngleFeedback ActuatorInterface::recvTorqueAndAngle() {
+    return recvTorqueAndAngle(131072.0);
+  }
+
+  TorqueAngleFeedback ActuatorInterface::recvTorqueAndAngle(double const encoder_counts_per_rev) {
     TorqueAngleFeedback result {};
     bool got_torque {false};
     bool got_angle {false};
-    // Both replies (0xA1 torque-closed-loop and 0x92 multi-turn angle) arrive on
-    // the same response id (0x240+id). Read exactly two frames and dispatch each
-    // by its echoed command byte so the actuator may answer in either order.
+    double const cpr {
+      (std::isfinite(encoder_counts_per_rev) && (encoder_counts_per_rev > 0.0)) ?
+      encoder_counts_per_rev :
+      131072.0};
+    // Both replies (0xA1 torque-closed-loop and 0x92 multi-turn angle OR 0x60
+    // multi-turn encoder counts) arrive on the same response id (0x240+id). Read
+    // exactly two frames and dispatch each by its echoed command byte so the
+    // actuator may answer in either order.
     for (int i = 0; i < 2; ++i) {
       std::array<std::uint8_t,8> const raw {driver_.recv(actuator_id_)};
       switch (raw[0]) {
@@ -269,6 +283,14 @@ namespace myactuator_rmd {
         case static_cast<std::uint8_t>(CommandType::READ_MULTI_TURN_ANGLE): {
           GetMultiTurnAngleResponse const response {raw};
           result.angle = response.getAngle();
+          result.angle_deg = static_cast<double>(result.angle);
+          got_angle = true;
+          break;
+        }
+        case static_cast<std::uint8_t>(CommandType::READ_MULTI_TURN_ENCODER_POSITION): {
+          GetMultiTurnEncoderPositionResponse const response {raw};
+          result.angle_deg = static_cast<double>(response.getPosition()) * (360.0 / cpr);
+          result.angle = static_cast<float>(result.angle_deg);
           got_angle = true;
           break;
         }
@@ -281,7 +303,7 @@ namespace myactuator_rmd {
       }
     }
     if (!got_torque || !got_angle) {
-      throw ProtocolException("Pipelined host-torque exchange did not yield both a torque (0xA1) and an angle (0x92) reply");
+      throw ProtocolException("Pipelined host-torque exchange did not yield both a torque (0xA1) and an angle (0x92/0x60) reply");
     }
     return result;
   }

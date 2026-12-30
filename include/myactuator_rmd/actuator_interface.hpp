@@ -58,11 +58,12 @@ namespace myactuator_rmd {
    * \brief
    *    Combined result of the pipelined host-torque exchange: the closed-loop
    *    torque feedback (from the 0xA1 reply) together with the fine multi-turn
-   *    angle (from the 0x92 reply). Returned by recvTorqueAndAngle().
+   *    angle (from the 0x92 or 0x60 reply). Returned by recvTorqueAndAngle().
   */
   struct TorqueAngleFeedback {
     Feedback feedback {};   // MotorStatus2 feedback from the 0xA1 torque reply
-    float angle {0.0F};     // fine multi-turn angle in degree from the 0x92 reply
+    float angle {0.0F};     // fine multi-turn angle in degree (float32 compatibility)
+    double angle_deg {0.0}; // full double-precision multi-turn angle in degree (0x92 or 0x60)
   };
 
   /**\class ActuatorInterface
@@ -213,6 +214,13 @@ namespace myactuator_rmd {
       */
       [[nodiscard]]
       std::int32_t getMultiTurnEncoderPosition();
+
+      /**\fn sendGetMultiTurnEncoderPosition
+       * \brief
+       *    Send a multi-turn encoder position (0x60) request without waiting for
+       *    the response. Pair with sendTorqueSetpointAsync() and recvTorqueAndAngle().
+      */
+      void sendGetMultiTurnEncoderPosition();
 
       /**\fn getMultiTurnEncoderOriginalPosition
        * \brief
@@ -373,6 +381,9 @@ namespace myactuator_rmd {
       */
       [[nodiscard]]
       TorqueAngleFeedback recvTorqueAndAngle();
+
+      [[nodiscard]]
+      TorqueAngleFeedback recvTorqueAndAngle(double const encoder_counts_per_rev);
 
       /**\fn flushReceiveBuffer
        * \brief
